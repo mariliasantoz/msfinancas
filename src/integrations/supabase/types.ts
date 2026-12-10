@@ -102,6 +102,45 @@ export type Database = {
         }
         Relationships: []
       }
+      receita_adiamentos: {
+        Row: {
+          criado_em: string
+          id: string
+          mes_destino: string
+          mes_origem: string
+          nova_data: string
+          registro_original: NonNullable<Json>
+          transacao_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          criado_em?: string
+          id?: string
+          mes_destino: string
+          mes_origem: string
+          nova_data: string
+          registro_original: NonNullable<Json>
+          transacao_id: string
+        }
+        Update: {
+          criado_em?: string
+          id?: string
+          mes_destino?: string
+          mes_origem?: string
+          nova_data?: string
+          registro_original?: NonNullable<Json>
+          transacao_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "receita_adiamentos_transacao_id_fkey"
+            columns: ["transacao_id"]
+            isOneToOne: false
+            referencedRelation: "transacoes"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       transacoes: {
         Row: {
           cartao: string | null
@@ -173,7 +212,14 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      adiar_recebimento: {
+        Args: {
+          p_mes_atual: string
+          p_nova_data: string
+          p_transacao_id: string
+        }
+        Returns: string
+      }
     }
     Enums: {
       [_ in never]: never

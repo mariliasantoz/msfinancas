@@ -1,11 +1,14 @@
 import { useState, useMemo, useCallback } from "react";
 import { MonthNavigator } from "@/components/MonthNavigator";
-import { useTransactions } from "@/hooks/useTransactions";
-import { formatCurrency, formatDate } from "@/lib/formatters";
+import { useTransactions, type Transaction } from "@/hooks/useTransactions";
+import { formatCurrency, getMonthReference } from "@/lib/formatters";
+import { useReceiptPostponements } from "@/hooks/useReceiptPostponements";
+import { receiptRows, receiptTotals } from "@/lib/receiptPostponement";
+import { AdiarRecebimentoDialog } from "@/components/AdiarRecebimentoDialog";
 import { useMonth } from "@/contexts/MonthContext";
 import { useView } from "@/contexts/ViewContext";
 import { Button } from "@/components/ui/button";
-import { Plus, Pencil, Trash2 } from "lucide-react";
+import { Plus, Pencil, Trash2, CalendarClock, ArrowRight } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
@@ -48,7 +51,9 @@ function EditableDateCell({ value, onSave }: { value: string; onSave: (val: stri
 export default function Receitas() {
   const { currentDate, setCurrentDate } = useMonth();
   const { transactions, isLoading, addTransaction, updateTransaction, updateTransactionStatus, deleteTransaction } = useTransactions(currentDate);
+  const { history, isLoading: historyLoading, error: historyError, postpone } = useReceiptPostponements(currentDate, transactions);
   const { showValues } = useView();
+  const [postponingTransaction, setPostponingTransaction] = useState<Transaction | null>(null);
   
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editingTransaction, setEditingTransaction] = useState<any>(null);
@@ -63,8 +68,7 @@ export default function Receitas() {
   const [statusFilter, setStatusFilter] = useState("Todos");
 
   const receitas = useMemo(() => {
-    return transactions
-      .filter((t) => t.tipo === "receita")
+    return receiptRows(transactions, history, getMonthReference(currentDate))
       .filter((t) => {
         const normalizedSearch = searchValue.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
         const normalizedDesc = t.descricao.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
@@ -78,17 +82,16 @@ export default function Receitas() {
         const matchesStatus = statusFilter === "Todos" || t.status === statusFilter;
         return matchesSearch && matchesResponsavel && matchesCategoriaReceita && matchesStatus;
       });
-  }, [transactions, searchValue, responsavelFilter, categoriaReceitaFilter, statusFilter]);
+  }, [transactions, history, currentDate, searchValue, responsavelFilter, categoriaReceitaFilter, statusFilter]);
 
-  const totalReceitas = receitas.reduce((sum, r) => sum + Number(r.valor), 0);
-  const totalRecebidas = receitas
-    .filter((r) => r.status === "Recebido")
-    .reduce((sum, r) => sum + Number(r.valor), 0);
+  const { total: totalReceitas, received: totalRecebidas } = receiptTotals(receitas);
 
   const handleSave = async (transaction: any) => {
     try {
       if (editingTransaction) {
-        await updateTransaction.mutateAsync({ id: editingTransaction.id, ...transaction });
+        const preservedMonth = history.some(h => h.transacao_id === editingTransaction.id)
+          ? { mes_referencia: editingTransaction.mes_referencia } : {};
+        await updateTransaction.mutateAsync({ id: editingTransaction.id, ...transaction, ...preservedMonth });
         toast.success("Receita atualizada com sucesso!");
       } else {
         await addTransaction.mutateAsync(transaction);
@@ -128,7 +131,7 @@ export default function Receitas() {
     setDialogOpen(true);
   };
 
-  if (isLoading) {
+  if (isLoading || historyLoading) {
     return <div className="flex items-center justify-center h-full"><p>Carregando...</p></div>;
   }
 
@@ -180,6 +183,8 @@ export default function Receitas() {
             showCategoriaReceita={true}
           />
 
+          {historyError && <p role="alert" className="text-sm text-destructive mb-4">Não foi possível carregar o histórico de adiamentos. Atualize a página.</p>}
+
           {receitas.length > 0 ? (
             <Table>
               <TableHeader>
@@ -195,11 +200,11 @@ export default function Receitas() {
               </TableHeader>
               <TableBody>
                 {receitas.map((receita) => (
-                  <TableRow key={receita.id}>
+                  <TableRow key={receita.historicoId || receita.id}>
                     <TableCell>
                       <div>
                         <span className="text-xs text-muted-foreground">Receber Em:</span>
-                        <EditableDateCell
+                        {receita.historicoId ? <p className="text-sm">{receita.data_recebimento || "—"}</p> : <EditableDateCell
                           value={receita.data_recebimento || ""}
                           onSave={async (val) => {
                             try {
@@ -209,11 +214,16 @@ export default function Receitas() {
                               toast.error("Erro ao atualizar data");
                             }
                           }}
-                        />
+                        />}
                       </div>
                     </TableCell>
                     <TableCell className="font-medium">
-                      {receita.descricao}
+                      {receita.historicoId ? <p className="text-xs font-semibold text-destructive mb-1">NÃO PAGA</p>
+                        : receita.adiadaAnteriormente && <p className="text-xs font-semibold text-muted-foreground mb-1">DO MÊS ANTERIOR</p>}
+                      <span className={receita.historicoId ? "line-through text-muted-foreground" : undefined}>{receita.descricao}</span>
+                      {receita.historicoId && <p className="text-xs text-muted-foreground mt-1">
+                        Adiada para {history.find(h => h.id === receita.historicoId)?.mes_destino}
+                      </p>}
                     </TableCell>
                     <TableCell>{receita.responsavel}</TableCell>
                     <TableCell>
@@ -224,10 +234,10 @@ export default function Receitas() {
                       )}
                     </TableCell>
                     <TableCell className="text-right font-bold text-liana-foreground">
-                      {formatCurrency(Number(receita.valor), showValues)}
+                      <span className={receita.historicoId ? "line-through text-muted-foreground" : undefined}>{formatCurrency(Number(receita.valor), showValues)}</span>
                     </TableCell>
                     <TableCell>
-                      <Badge 
+                      {receita.historicoId ? <span className="text-xs text-muted-foreground">Adiada</span> : <Badge
                         variant={receita.status === "Recebido" ? "default" : "outline"}
                         className="cursor-pointer hover:opacity-80"
                         onClick={async () => {
@@ -241,10 +251,20 @@ export default function Receitas() {
                         }}
                       >
                         {receita.status}
-                      </Badge>
+                      </Badge>}
                     </TableCell>
                     <TableCell className="text-right">
-                      <div className="flex gap-2 justify-end">
+                      {!receita.historicoId && <div className="flex gap-2 justify-end">
+                        {receita.status === "A Receber" && <Button
+                          size="icon" variant="ghost" aria-label={`Adiar recebimento de ${receita.descricao}`}
+                          title="Adiar Recebimento" disabled={postpone.isPending || !!historyError}
+                          onClick={() => setPostponingTransaction(receita)}
+                        >
+                          <span className="relative h-5 w-5">
+                            <CalendarClock className="h-4 w-4" />
+                            <ArrowRight className="absolute -right-1 -bottom-0.5 h-3 w-3 bg-background" />
+                          </span>
+                        </Button>}
                         <Button
                           size="icon"
                           variant="ghost"
@@ -259,7 +279,7 @@ export default function Receitas() {
                         >
                           <Trash2 className="h-4 w-4 text-destructive" />
                         </Button>
-                      </div>
+                      </div>}
                     </TableCell>
                   </TableRow>
                 ))}
@@ -280,6 +300,20 @@ export default function Receitas() {
         onSave={handleSave}
         currentDate={currentDate}
       />
+
+      {postponingTransaction && <AdiarRecebimentoDialog
+        key={postponingTransaction.id} transaction={postponingTransaction} currentDate={currentDate}
+        history={history} pending={postpone.isPending} onClose={() => setPostponingTransaction(null)}
+        onSave={async date => {
+          try {
+            await postpone.mutateAsync({ transaction: postponingTransaction, date });
+            setPostponingTransaction(null);
+            toast.success("Recebimento adiado com histórico preservado!");
+          } catch (error) {
+            toast.error(error instanceof Error ? error.message : "Erro ao adiar recebimento");
+          }
+        }}
+      />}
 
       <AlertDialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
         <AlertDialogContent>
