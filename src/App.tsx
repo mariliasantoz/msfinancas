@@ -5,7 +5,6 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Routes, Route } from "react-router-dom";
 import { SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
 import { AppSidebar } from "@/components/AppSidebar";
-import { AuthGate } from "@/components/AuthGate";
 import { MonthProvider } from "@/contexts/MonthContext";
 import { ViewProvider } from "@/contexts/ViewContext";
 import Dashboard from "./pages/Dashboard";
@@ -27,7 +26,6 @@ const App = () => (
           <Toaster />
           <Sonner />
           <BrowserRouter>
-          <AuthGate>
           <SidebarProvider>
             <div className="flex min-h-screen w-full">
               <AppSidebar />
@@ -51,7 +49,6 @@ const App = () => (
               </main>
             </div>
           </SidebarProvider>
-          </AuthGate>
         </BrowserRouter>
         </TooltipProvider>
       </MonthProvider>
