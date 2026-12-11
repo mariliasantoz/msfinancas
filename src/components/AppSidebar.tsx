@@ -1,4 +1,5 @@
-import { Home, TrendingUp, CreditCard, ShoppingCart, BarChart3, Settings, Eye, EyeOff } from "lucide-react";
+import { Home, TrendingUp, CreditCard, ShoppingCart, BarChart3, Settings, Eye, EyeOff, LogOut } from "lucide-react";
+import { supabase } from "@/integrations/supabase/client";
 import { useView } from "@/contexts/ViewContext";
 import { Button } from "@/components/ui/button";
 import { NavLink } from "@/components/NavLink";
@@ -78,6 +79,16 @@ export function AppSidebar() {
               >
                 {showValues ? <Eye className="h-4 w-4" /> : <EyeOff className="h-4 w-4" />}
                 {!isCollapsed && <span className="ml-2">{showValues ? "Ocultar Valores" : "Mostrar Valores"}</span>}
+              </Button>
+              <Button
+                variant="ghost"
+                size={isCollapsed ? "icon" : "default"}
+                onClick={() => supabase.auth.signOut()}
+                className="mt-2 w-full"
+                title="Sair da conta"
+              >
+                <LogOut className="h-4 w-4" />
+                {!isCollapsed && <span className="ml-2">Sair</span>}
               </Button>
             </div>
           </SidebarGroupContent>

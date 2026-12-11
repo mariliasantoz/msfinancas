@@ -15,6 +15,13 @@
       "when": 1796986878065,
       "tag": "0001_permitir_adiamento_para_qualquer_mes",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796989243362,
+      "tag": "0002_proteger_dados_financeiros_com_login",
+      "breakpoints": true
     }
   ]
 }
