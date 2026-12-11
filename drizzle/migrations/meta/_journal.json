@@ -8,6 +8,13 @@
       "when": 1796924129944,
       "tag": "0000_adiar_recebimento_com_historico",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1796986878065,
+      "tag": "0001_permitir_adiamento_para_qualquer_mes",
+      "breakpoints": true
     }
   ]
 }

@@ -10,7 +10,6 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import type { Transaction } from "@/hooks/useTransactions";
 import type { ReceiptPostponement } from "@/lib/receiptPostponement";
-import { firstPostponementDate } from "@/lib/receiptPostponement";
 
 interface Props {
   transaction: Transaction;
@@ -22,8 +21,7 @@ interface Props {
 }
 
 export function AdiarRecebimentoDialog({ transaction, currentDate, history, pending, onClose, onSave }: Props) {
-  const minimum = firstPostponementDate(currentDate);
-  const [date, setDate] = useState<Date>(minimum);
+  const [date, setDate] = useState<Date>(new Date(currentDate.getFullYear(), currentDate.getMonth(), 1));
   const [calendarOpen, setCalendarOpen] = useState(false);
   const changes = history.filter(h => h.transacao_id === transaction.id);
   return (
@@ -43,7 +41,7 @@ export function AdiarRecebimentoDialog({ transaction, currentDate, history, pend
             </PopoverTrigger>
             <PopoverContent className="w-auto p-0 pointer-events-auto" align="start">
               <Calendar mode="single" locale={ptBR} selected={date} defaultMonth={date}
-                disabled={{ before: minimum }} fromMonth={minimum} initialFocus
+                initialFocus
                 className="p-3 pointer-events-auto" onSelect={value => {
                   if (value) { setDate(value); setCalendarOpen(false); }
                 }} />
@@ -52,7 +50,7 @@ export function AdiarRecebimentoDialog({ transaction, currentDate, history, pend
         </div>
         <div className="space-y-2">
           <Label htmlFor="mes-adiamento">Mês de recebimento</Label>
-          <Input id="mes-adiamento" type="month" min={format(minimum, "yyyy-MM")}
+          <Input id="mes-adiamento" type="month"
             value={format(date, "yyyy-MM")} onChange={e => {
               const [year, month] = e.target.value.split("-").map(Number);
               if (year && month) setDate(new Date(year, month - 1, 1));
@@ -68,7 +66,7 @@ export function AdiarRecebimentoDialog({ transaction, currentDate, history, pend
         </div>}
         <DialogFooter className="gap-2">
           <Button variant="outline" disabled={pending} onClick={onClose}>Cancelar</Button>
-          <Button disabled={pending || date < minimum} onClick={() => onSave(format(date, "yyyy-MM-dd"))}>
+          <Button disabled={pending} onClick={() => onSave(format(date, "yyyy-MM-dd"))}>
             {pending ? "Adiando..." : "Adiar recebimento"}
           </Button>
         </DialogFooter>
