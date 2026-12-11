@@ -1,25 +1,28 @@
+# Recuperar a exibição dos dados financeiros
 
+## Diagnóstico confirmado
 
-## Tornar coluna Data editavel na pagina Contas (Fixas e Variaveis)
+- Os dados continuam no Lovable Cloud: 2.919 lançamentos, 9 cartões, 10 categorias, 5 categorias de receita e 4 registros de histórico de adiamento.
+- As chamadas da tela estão sendo recusadas por falta de permissão para acesso sem login.
+- A proteção atual permite acesso aos usuários conectados. Entretanto, o código atual não contém a tela de entrada nem o controle de sessão que existiam na alteração de segurança.
+- As consultas tratam os dados ausentes como listas vazias quando ocorre erro, fazendo o bloqueio parecer perda de histórico.
 
-### O que muda
+## Correção
 
-1. A coluna "Data" nas tabelas de Contas Fixas e Contas Variaveis deixara de exibir a data de cadastro (`formatDate(conta.data)`) e passara a usar o campo `data_recebimento` com edicao livre, identico ao da pagina Receitas.
-2. O filtro de busca passara a incluir o campo `data_recebimento` na pesquisa, com normalizacao de acentos e case insensitive.
+1. Restabelecer a entrada e o controle de sessão, aproveitando a implementação anterior e conferindo os métodos de entrada disponíveis antes de exibir seus botões. Não abrir os dados financeiros ao público.
+2. Aguardar a confirmação da sessão antes de carregar as páginas financeiras. Atualizar os dados após entrar e limpar os dados em memória ao sair.
+3. Mostrar um aviso claro e opção de tentar novamente quando uma consulta falhar, em vez de apresentar totais zerados ou mensagens de ausência de registros. Aplicar aos caminhos afetados: Visão Geral, Receitas, Contas, Compras / Cartões, Relatórios e Configurações.
+4. Preservar todos os lançamentos, parcelas, históricos, fórmulas e seleção global de mês. Não restaurar backup, excluir, recriar ou duplicar dados.
+5. Validar o acesso sem sessão, a entrada com uma conta autorizada disponível, a exibição dos dados por mês e o histórico de adiamentos. Se não houver uma sessão autorizada disponível para teste, informar essa limitação e pedir a conferência após a entrada do usuário.
 
-### Detalhes Tecnicos
+## Detalhes técnicos
 
-**Arquivo**: `src/pages/Contas.tsx`
+- Reutilizar o cliente existente do Lovable Cloud e observar mudanças de sessão.
+- Manter as permissões atuais de acesso autenticado; não conceder leitura financeira ao papel anônimo.
+- Propagar os erros das consultas compartilhadas para as telas, distinguindo falha de carregamento de resultado realmente vazio.
+- Inspecionar a consistência do histórico de migrações após a reversão de código antes de propor qualquer reparo; não reaplicar mudanças de segurança às cegas.
+- Adicionar testes pequenos para o bloqueio sem sessão e a distinção entre erro e lista vazia. Conferir as páginas na aplicação em execução e os erros de compilação.
 
-1. **Adicionar `EditableDateCell`**: Copiar o componente `EditableDateCell` da pagina Receitas (ou extrair para componente compartilhado) e adicionar no topo do arquivo, com import de `useCallback`.
+## Resultado esperado
 
-2. **Atualizar filtros** (linhas 38-46 e 52-60): Adicionar normalizacao NFD e incluir `data_recebimento` no `matchesSearch`, igual ao Receitas:
-   ```
-   const normalizedData = (t.data_recebimento || "").toLowerCase().normalize("NFD").replace(...)
-   matchesSearch = ... || normalizedData.includes(normalizedSearch)
-   ```
-
-3. **Atualizar `renderTable`** (linha 133 e 145):
-   - `TableHead` da coluna Data: adicionar `className="w-[120px]"`
-   - `TableCell` da coluna Data: trocar `formatDate(conta.data)` por label "Pagar Em:" + `EditableDateCell` que salva no campo `data_recebimento` via `updateTransaction.mutateAsync`
-
+Após entrar, o usuário volta a visualizar os registros já existentes no mês escolhido, sem mudanças nos valores ou no histórico. Falhas de acesso deixam de aparecer como se os dados tivessem sido apagados.
