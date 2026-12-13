@@ -1,28 +1,34 @@
-# Recuperar a exibição dos dados financeiros
+# Restaurar o acesso aberto, sem autenticação
 
 ## Diagnóstico confirmado
 
-- Os dados continuam no Lovable Cloud: 2.919 lançamentos, 9 cartões, 10 categorias, 5 categorias de receita e 4 registros de histórico de adiamento.
-- As chamadas da tela estão sendo recusadas por falta de permissão para acesso sem login.
-- A proteção atual permite acesso aos usuários conectados. Entretanto, o código atual não contém a tela de entrada nem o controle de sessão que existiam na alteração de segurança.
-- As consultas tratam os dados ausentes como listas vazias quando ocorre erro, fazendo o bloqueio parecer perda de histórico.
+- Os dados continuam no Lovable Cloud: 2.919 lançamentos, 9 cartões, 10 categorias, 5 categorias de receita, 1 configuração e 4 históricos de adiamento.
+- O site atual não possui tela de entrada nem controle de sessão.
+- A alteração `0002_proteger_dados_financeiros_com_login` revogou o acesso anônimo e substituiu as políticas públicas por políticas exclusivas para usuários conectados. Por isso, as telas ficam vazias mesmo com os registros preservados.
+- Essa alteração consta como aplicada no banco, mas seus arquivos foram removidos do histórico local de migrações; essa inconsistência precisa ser regularizada antes da nova mudança.
 
-## Correção
+## Alterações
 
-1. Restabelecer a entrada e o controle de sessão, aproveitando a implementação anterior e conferindo os métodos de entrada disponíveis antes de exibir seus botões. Não abrir os dados financeiros ao público.
-2. Aguardar a confirmação da sessão antes de carregar as páginas financeiras. Atualizar os dados após entrar e limpar os dados em memória ao sair.
-3. Mostrar um aviso claro e opção de tentar novamente quando uma consulta falhar, em vez de apresentar totais zerados ou mensagens de ausência de registros. Aplicar aos caminhos afetados: Visão Geral, Receitas, Contas, Compras / Cartões, Relatórios e Configurações.
-4. Preservar todos os lançamentos, parcelas, históricos, fórmulas e seleção global de mês. Não restaurar backup, excluir, recriar ou duplicar dados.
-5. Validar o acesso sem sessão, a entrada com uma conta autorizada disponível, a exibição dos dados por mês e o histórico de adiamentos. Se não houver uma sessão autorizada disponível para teste, informar essa limitação e pedir a conferência após a entrada do usuário.
+1. Regularizar o histórico de migrações, restaurando somente os arquivos da alteração de segurança já aplicada, sem executá-la novamente e sem mudar dados ou estrutura.
+2. Criar uma nova migração que reverta apenas o bloqueio de acesso:
+   - devolver leitura, criação, edição e exclusão ao acesso anônimo em `transacoes`, `cartoes`, `categorias`, `categorias_receita` e `configuracoes`;
+   - devolver leitura anônima de `receita_adiamentos`;
+   - substituir as políticas exclusivas para usuários conectados pelas políticas públicas utilizadas anteriormente;
+   - permitir novamente a execução anônima da função `adiar_recebimento`, sem alterar sua lógica.
+3. Manter as permissões administrativas existentes e a proteção por RLS ativa, agora com políticas públicas.
+4. Não adicionar login, não modificar páginas ou cálculos e não inserir, restaurar, duplicar ou excluir nenhum lançamento existente.
 
-## Detalhes técnicos
+## Aviso de segurança
 
-- Reutilizar o cliente existente do Lovable Cloud e observar mudanças de sessão.
-- Manter as permissões atuais de acesso autenticado; não conceder leitura financeira ao papel anônimo.
-- Propagar os erros das consultas compartilhadas para as telas, distinguindo falha de carregamento de resultado realmente vazio.
-- Inspecionar a consistência do histórico de migrações após a reversão de código antes de propor qualquer reparo; não reaplicar mudanças de segurança às cegas.
-- Adicionar testes pequenos para o bloqueio sem sessão e a distinção entre erro e lista vazia. Conferir as páginas na aplicação em execução e os erros de compilação.
+Esta mudança deixará todos os dados financeiros acessíveis sem autenticação. Qualquer pessoa que alcançar o endereço do site poderá consultar, criar, alterar e excluir informações. Essa é a configuração explicitamente solicitada até que outro método de proteção seja escolhido.
+
+## Validação
+
+- Confirmar as permissões e políticas de acesso anônimo após a migração.
+- Testar leitura e operações de escrita com registros temporários isolados, removendo-os ao final.
+- Abrir o site sem sessão e conferir a exibição dos dados existentes na Visão Geral, Receitas, Contas, Compras / Cartões, Relatórios e Configurações.
+- Conferir os históricos de adiamento e verificar que nenhum registro existente foi alterado.
 
 ## Resultado esperado
 
-Após entrar, o usuário volta a visualizar os registros já existentes no mês escolhido, sem mudanças nos valores ou no histórico. Falhas de acesso deixam de aparecer como se os dados tivessem sido apagados.
+O site voltará a abrir diretamente, sem login, exibindo os dados e funcionalidades existentes como antes do bloqueio.
