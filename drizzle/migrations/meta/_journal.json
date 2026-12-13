@@ -22,6 +22,13 @@
       "when": 1796989243362,
       "tag": "0002_proteger_dados_financeiros_com_login",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1797189977787,
+      "tag": "0003_restaurar_acesso_publico_sem_autenticacao",
+      "breakpoints": true
     }
   ]
 }
